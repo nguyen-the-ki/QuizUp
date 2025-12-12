@@ -670,7 +670,10 @@ function parseQuestionsFromHtmlOrText(htmlOrText){
       // If the author used bold to indicate 'Đúng', capture it here.
       // Per your convention: bold = Đúng, not bold = Sai.
       const isBold = /<strong\b|<b\b|font-weight:\s*bold/i.test(html);
-      if (isBold && truth === null) truth = true;
+      if (truth === null) {
+        // If we have explicit bold/not bold AND no explicit truth token: use bold to infer truth
+        truth = isBold ? true : false;
+      }
       
       cur.type = cur.type || 'tf'; 
       cur.statements.push({ label, text, truth });
@@ -1264,7 +1267,7 @@ function renderCurrent(){
   } 
   else if (q.type === 'tf'){
     let statements = [...(q.statements || [])];
-    if (shuffleAnswersChk.checked && !isAnswered) shuffleArray(statements);
+    // Không shuffle TF statements - giữ thứ tự a) b) c) d) cố định
     
     statements.forEach((s, idx) => {
       const displayLabel = String.fromCharCode(97+idx); 
@@ -1302,10 +1305,18 @@ function renderCurrent(){
           selDisplay.textContent = typeof userAnswer === 'boolean' ? (userAnswer ? 'Đúng' : 'Sai') : 'Chưa chọn';
           if (correctAnswer !== null) {
             if (userAnswer === correctAnswer) {
-              row.classList.add('border-green-500');
+              // Làm đúng: hiện xanh
+              row.classList.add('border-green-500', 'bg-green-50');
+              row.style.borderWidth = '2px';
             } else {
-              row.classList.add('border-red-500');
+              // Làm sai: hiện đỏ
+              row.classList.add('border-red-500', 'bg-red-50');
+              row.style.borderWidth = '2px';
             }
+          } else {
+            // Không có đáp án chuẩn: hiện cam
+            row.classList.add('border-amber-500', 'bg-amber-50');
+            row.style.borderWidth = '2px';
           }
         } else if (typeof userAnswer === 'boolean') {
           selDisplay.textContent = userAnswer ? 'Đúng' : 'Sai';
@@ -1316,16 +1327,20 @@ function renderCurrent(){
         if (isAnswered) return;
         if (!selections[qi] || selections[qi].type !== 'tf') selections[qi] = { type: 'tf', submitted: false };
         selections[qi][statementLabel] = true;
-        // update UI but do not mark submitted
-        renderCurrent();
+        // Cập nhật UI cục bộ mà không re-render toàn bộ (tránh fade)
+        selDisplay.textContent = 'Đúng';
+        btnTrue.classList.add('bg-blue-600', 'text-white');
+        btnFalse.classList.remove('bg-blue-600', 'text-white');
       });
       
       btnFalse.addEventListener('click', ()=>{
         if (isAnswered) return;
         if (!selections[qi] || selections[qi].type !== 'tf') selections[qi] = { type: 'tf', submitted: false };
         selections[qi][statementLabel] = false;
-        // update UI but do not mark submitted
-        renderCurrent();
+        // Cập nhật UI cục bộ mà không re-render toàn bộ (tránh fade)
+        selDisplay.textContent = 'Sai';
+        btnFalse.classList.add('bg-blue-600', 'text-white');
+        btnTrue.classList.remove('bg-blue-600', 'text-white');
       });
       
       right.appendChild(selDisplay);
